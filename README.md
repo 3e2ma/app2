@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+=<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -238,6 +238,26 @@
   .seal img{
     width:100%;height:100%;object-fit:cover;display:block;
   }
+  .thumb-group{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex:none;
+  }
+  .num-badge{
+    flex:none;
+    min-width:26px;height:26px;
+    padding:0 5px;
+    border-radius:50%;
+    background:var(--gold);
+    color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Shippori Mincho',serif;
+    font-weight:800;
+    font-size:14px;
+    line-height:1;
+    box-shadow:0 1px 3px rgba(0,0,0,0.2);
+  }
   .card-body{flex:1;min-width:0;}
   .card-top{
     display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
@@ -450,6 +470,15 @@ const statusByLabel = Object.fromEntries(STATUSES.map(s=>[s.label,s.key]));
 const catMap = Object.fromEntries(CATS.map(c=>[c.key,c]));
 const statusMap = Object.fromEntries(STATUSES.map(s=>[s.key,s]));
 
+function circledNumber(numStr){
+  const n = parseInt(numStr, 10);
+  if(isNaN(n) || String(n) !== String(numStr).trim()) return escapeHtml(numStr);
+  if(n>=1 && n<=20) return String.fromCodePoint(0x2460 + (n-1));
+  if(n>=21 && n<=35) return String.fromCodePoint(0x3251 + (n-21));
+  if(n>=36 && n<=50) return String.fromCodePoint(0x32B1 + (n-36));
+  return '('+n+')';
+}
+
 const SEED = [
   ['みっちゃん通信1号','2026.1','グループ',''],
   ['みっちゃん通信2号','2026.4','グループ',''],
@@ -634,7 +663,7 @@ function filtered(){
     if(activeCat!=='all' && f.category!==activeCat) return false;
     if(activeStatus!=='all' && f.status!==activeStatus) return false;
     if(!q) return true;
-    const hay = [f.name, catMap[f.category]?.label, statusMap[f.status]?.label, f.date, f.stock].join(' ').toLowerCase();
+    const hay = [f.name, catMap[f.category]?.label, statusMap[f.status]?.label, f.date, f.stock, f.shelf, f.number].join(' ').toLowerCase();
     return hay.includes(q);
   }).sort((a,b)=> (b.date||'').localeCompare(a.date||''));
 }
@@ -662,7 +691,10 @@ function render(){
     const stockText = f.stock === '' ? '' : (f.stock === 'なし' ? '在庫なし' : `在庫 ${escapeHtml(f.stock)}`);
     return `<div class="card">
       <div class="stripe" style="background:${cat.color}"></div>
-      <div class="seal" style="background:${cat.color}">${(f.image || f.imageUrl) ? `<img src="${f.image || f.imageUrl}" alt="${escapeHtml(f.name)}" onerror="this.parentElement.textContent='${cat.label.slice(0,1)}'">` : cat.label.slice(0,1)}</div>
+      <div class="thumb-group">
+        ${f.number ? `<div class="num-badge">${circledNumber(f.number)}</div>` : ''}
+        <div class="seal" style="background:${cat.color}">${(f.image || f.imageUrl) ? `<img src="${f.image || f.imageUrl}" alt="${escapeHtml(f.name)}" onerror="this.parentElement.textContent='${cat.label.slice(0,1)}'">` : cat.label.slice(0,1)}</div>
+      </div>
       <div class="card-body">
         <div class="card-top">
           <div>
@@ -671,6 +703,7 @@ function render(){
               <span>${cat.label}</span>
               ${f.date ? `<span>・ ${escapeHtml(f.date)}</span>` : ''}
               ${stockText ? `<span class="${stockLow?'stock-warn':''}">・ ${stockText}</span>` : ''}
+              ${f.shelf ? `<span>・ 📍${escapeHtml(f.shelf)}</span>` : ''}
             </div>
           </div>
           <div class="stamp" style="color:${st.color}">${st.label}</div>
@@ -744,6 +777,16 @@ function openModal(id){
           <div class="field">
             <label for="fStock">在庫数</label>
             <input id="fStock" type="text" value="${f?escapeHtml(f.stock):''}" placeholder="例）2000 / なし">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="fShelf">保管場所(シェルフ)</label>
+            <input id="fShelf" type="text" value="${f&&f.shelf?escapeHtml(f.shelf):''}" placeholder="例）棚A-3">
+          </div>
+          <div class="field">
+            <label for="fNumber">保管ナンバリング</label>
+            <input id="fNumber" type="text" inputmode="numeric" value="${f&&f.number?escapeHtml(f.number):''}" placeholder="例）5">
           </div>
         </div>
         <div class="field-row">
@@ -856,14 +899,16 @@ async function submitModal(){
   const category = document.getElementById('fCat').value;
   const status = document.getElementById('fStatus').value;
   const imageUrl = document.getElementById('fImageUrl').value.trim();
+  const shelf = document.getElementById('fShelf').value.trim();
+  const number = document.getElementById('fNumber').value.trim();
 
   let record, isNew = false;
   if(editingId){
     record = flyers.find(x=>x.id===editingId);
-    Object.assign(record, {name, date, stock, category, status, imageUrl, image: modalImageData});
+    Object.assign(record, {name, date, stock, category, status, imageUrl, shelf, number, image: modalImageData});
   }else{
     isNew = true;
-    record = {id:'f-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), name, date, stock, category, status, imageUrl, image: modalImageData};
+    record = {id:'f-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), name, date, stock, category, status, imageUrl, shelf, number, image: modalImageData};
   }
 
   if(isNew) flyers.push(record);
